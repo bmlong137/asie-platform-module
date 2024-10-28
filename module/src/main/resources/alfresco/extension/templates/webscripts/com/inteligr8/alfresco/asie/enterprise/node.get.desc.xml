@@ -1,0 +1,69 @@
+<webscript xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		xsi:noNamespaceSchemaLocation="https://bitbucket.org/!api/2.0/snippets/inteligr8/AzMgbp/80fdd26a6b3769a63cdc6b54bf1f39e378545cf7/files/snippet.txt">
+	
+	<!-- Naming & Organization -->
+	<shortname>Retrieves ASIE Node Information/Status</shortname>
+	<family>Inteligr8 ASIE</family>
+	<description><![CDATA[
+		<p>Retrieves meta-data about all shards on a single ASIE node as registred with ACS.</p>
+		<p>The following query parameter is supported:</p>
+		<dl>
+			<dt>nodeEndpoint</dt>
+			<dd>A hostname or hostname:port for the ASIE node; dots are not allowed, you may use _ (underscore) instead</dd>
+			<dt>sampleType</dt>
+			<dd>A sample hash type; Sample hash types: PropertyYear, PropertyQuarter, PropertyMonth, PropertyWeek</dd>
+		</dl>
+		<p>The response will have the following format:</p>
+		<pre>{
+			"url": string,
+			"hostname": string,
+			"shards": {
+				"string": {  // shard ID as string 
+					"id": number,
+					"txsCompleted": number,
+					"txsRemaining": number,
+					"latestTx": "datetime",
+					"shardSet": {
+						"id": "string",  // generated shard set ID
+						"method": "string",
+						"methodDetail": "string",
+						"hasContent": boolean,
+						"shardCount": number,
+						"shardHashSamples": {
+							"string": [   // shard ID as string
+								"string": // year as string
+							],
+							...
+						}
+					}
+				},
+				...
+			]
+		}</pre>
+		<p>The following status codes should be expected:</p>
+		<dl>
+			<dt>200</dt>
+			<dd>OK</dd>
+			<dt>204</dt>
+			<dd>No ASIE shard information available</dd>
+			<dt>400</dt>
+			<dd>The path or query parameters are invalid</dd>
+			<dt>404</dt>
+			<dd>The specified ASIE node instance could not be found</dd>
+		</dl>
+	]]></description>
+	
+	<!-- Endpoint Configuration -->
+	<url>/inteligr8/asie/node/{nodeEndpoint}?sampleHashType={sampleHashType?}</url>
+	<format default="json">any</format>
+	
+	<!-- Security -->
+	<authentication>admin</authentication>
+	
+	<!-- Functionality -->
+	<cache>
+		<never>false</never>
+		<public>false</public>
+	</cache>
+	
+</webscript> 

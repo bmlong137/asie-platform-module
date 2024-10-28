@@ -1,0 +1,45 @@
+<webscript xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		xsi:noNamespaceSchemaLocation="https://bitbucket.org/!api/2.0/snippets/inteligr8/AzMgbp/80fdd26a6b3769a63cdc6b54bf1f39e378545cf7/files/snippet.txt">
+	
+	<!-- Naming & Organization -->
+	<shortname>Retrieve Lead ASIE Node for ASIE Shard</shortname>
+	<family>Inteligr8 ASIE</family>
+	<description><![CDATA[
+		<p>Retrieve a reference to the most current/up-to-date ASIE node for the specified ASIE shard registered with ACS.</p>
+		<p>The following path parameters are expected:</p>
+		<dl>
+			<dt>shardSet</dt>
+			<dd>A shard method combined with its distinguishing properties;
+				methods: MOD_ACL_ID, ACL_ID, DB_ID, DB_ID_RANGE, DATE, PROPERTY, EXPLICIT_ID;
+				e.g. PROPERTY;key:cm:created;regex:^d{4} or DB_ID</dd>
+			<dt>shardId</dt>
+			<dd>A number starting at 1</dd>
+		</dl>
+		<p>The response will have the following format:</p>
+		<pre>"hostname:port/baseUrl"</pre>
+		<dl>
+			<dt>200</dt>
+			<dd>OK</dd>
+			<dt>204</dt>
+			<dd>No ASIE node/shard information available</dd>
+			<dt>400</dt>
+			<dd>The path parameters are invalid</dd>
+			<dt>404</dt>
+			<dd>The specified shard set or shard ID could not be found</dd>
+		</dl>
+	]]></description>
+	
+	<!-- Endpoint Configuration -->
+	<url>/inteligr8/asie/shard/{shardSet}/{shardId}/lead</url>
+	<format default="json">any</format>
+	
+	<!-- Security -->
+	<authentication>none</authentication>
+	
+	<!-- Functionality -->
+	<cache>
+		<never>false</never>
+		<public>false</public>
+	</cache>
+	
+</webscript> 

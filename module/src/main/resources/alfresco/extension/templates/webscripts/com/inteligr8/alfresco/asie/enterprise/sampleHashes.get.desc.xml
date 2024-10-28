@@ -1,0 +1,58 @@
+<webscript xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		xsi:noNamespaceSchemaLocation="https://bitbucket.org/!api/2.0/snippets/inteligr8/AzMgbp/80fdd26a6b3769a63cdc6b54bf1f39e378545cf7/files/snippet.txt">
+	
+	<!-- Naming & Organization -->
+	<shortname>Compute ASIE Sample Hash Table</shortname>
+	<family>Inteligr8 ASIE</family>
+	<description><![CDATA[
+		<p>Compute sample hashes.
+			Sample hashes are performed given the query parameters, which allows for reverse hashes of those samples in the response.
+			A min/max or an enumerated list of values must also be provided.</p>
+		<p>The following path and query parameters is expected or supported:</p>
+		<dl>
+			<dt>shards</dt>
+			<dd>The total number of shards expected</dd>
+			<dt>min</dt>
+			<dd>For numerical hashes, the minimum of an integer range to compute sample hashes</dd>
+			<dt>max</dt>
+			<dd>For numerical hashes, the maximum of an integer range to compute sample hashes</dd>
+			<dt>values</dt>
+			<dd>For any hashes, a comma-delimited enumeration of values to compute sample hashes</dd>
+		</dl>
+		<p>The response will have the following format:</p>
+		<pre>{
+			"forward": {
+				"string": number,   // sample value to shard ID
+				...
+			},
+			"reverse": {
+				"number": [   // shard ID, starting at 0
+					"string", // sample value
+					...
+				],
+				...
+			}
+		}</pre>
+		<p>The following status codes should be expected:</p>
+		<dl>
+			<dt>200</dt>
+			<dd>OK</dd>
+			<dt>400</dt>
+			<dd>The path or query parameters are invalid</dd>
+		</dl>
+	]]></description>
+	
+	<!-- Endpoint Configuration -->
+	<url>/inteligr8/asie/hash/{shards}?min={min?}&amp;max={max?}&amp;values={values?}</url>
+	<format default="json">any</format>
+	
+	<!-- Security -->
+	<authentication>admin</authentication>
+	
+	<!-- Functionality -->
+	<cache>
+		<never>false</never>
+		<public>false</public>
+	</cache>
+	
+</webscript> 

@@ -1,0 +1,114 @@
+{
+	".SHARD_STATE": {
+		"d2fda078-887c-46a3-bda0-78887c06a305": {
+			"type": "ShardState",
+			"shardInstance": {
+				"type": "ShardInstance",
+				"shard": {
+					"type": "Shard",
+					"floc": {
+						"type": "Floc",
+						"storeRefs": [
+							"workspace://SpacesStore"
+						],
+						"numberOfShards": 32,
+						"shardMethod": "PROPERTY",
+						"template": "rerank",
+						"hasContent": true,
+						"propertyBag": {}
+					},
+					"instance": 29
+				},
+				"baseUrl": "/solr/alfresco-year-29",
+				"port": 8983,
+				"hostName": "localhost"
+			},
+			"isMaster": true,
+			"lastUpdated": 1729099258001,
+			"lastIndexedChangeSetId": 1189,
+			"lastIndexedTxCommitTime": 1729098871726,
+			"lastIndexedTxId": 524708,
+			"lastIndexedChangeSetCommitTime": 1729010974050,
+			"propertyBag": {
+				"shard.key": "cm:created",
+				"shard.regex": "^(\\d{4})",
+				"coreName": "alfresco-year-29"
+			}
+		},
+		"8cd7436d-787a-478a-9743-6d787a778a1f": {
+			"type": "ShardState",
+			"shardInstance": {
+				"type": "ShardInstance",
+				"shard": {
+					"type": "Shard",
+					"floc": {
+						"type": "Floc",
+						"storeRefs": [
+							"workspace://SpacesStore"
+						],
+						"numberOfShards": 32,
+						"shardMethod": "PROPERTY",
+						"template": "rerank",
+						"hasContent": true,
+						"propertyBag": {}
+					},
+					"instance": 0
+				},
+				"baseUrl": "/solr/alfresco-year-0",
+				"port": 8983,
+				"hostName": "localhost"
+			},
+			"isMaster": true,
+			"lastUpdated": 1729099258001,
+			"lastIndexedChangeSetId": 1189,
+			"lastIndexedTxCommitTime": 1729098871726,
+			"lastIndexedTxId": 524708,
+			"lastIndexedChangeSetCommitTime": 1729010974050,
+			"propertyBag": {
+				"shard.key": "cm:created",
+				"shard.regex": "^(\\d{4})",
+				"coreName": "alfresco-year-29"
+			}
+		},
+		"ae5e918d-c602-4bb0-9e91-8dc6028bb088": {
+			"type": "ShardState",
+			"shardInstance": {
+				"type": "ShardInstance",
+				"shard": {
+					"type": "Shard",
+					"floc": {
+						"type": "Floc",
+						"storeRefs": [
+							"workspace://SpacesStore"
+						],
+						"numberOfShards": 32,
+						"shardMethod": "PROPERTY",
+						"template": "rerank",
+						"hasContent": true,
+						"propertyBag": {}
+					},
+					"instance": 1
+				},
+				"baseUrl": "/solr/alfresco-year-1",
+				"port": 8983,
+				"hostName": "localhost"
+			},
+			"isMaster": true,
+			"lastUpdated": 1729099258001,
+			"lastIndexedChangeSetId": 1189,
+			"lastIndexedTxCommitTime": 1729098871726,
+			"lastIndexedTxId": 524708,
+			"lastIndexedChangeSetCommitTime": 1729010974050,
+			"propertyBag": {
+				"shard.key": "cm:created",
+				"shard.regex": "^(\\d{4})",
+				"coreName": "alfresco-year-29"
+			}
+		}
+	},
+	".SHARD_SUBSCRIPTION": {
+		"8cd7436d-787a-478a-9743-6d787a778a1f": "Shard #0 subscribed on Wed Oct 16 17:20:07 UTC 2024 (timestamp = 1729099207319)",
+		"ae5e918d-c602-4bb0-9e91-8dc6028bb088": "Shard #1 subscribed on Wed Oct 16 17:20:08 UTC 2024 (timestamp = 1729099208026)"
+	}
+}
+	

@@ -1,0 +1,32 @@
+<webscript xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+		xsi:noNamespaceSchemaLocation="https://bitbucket.org/!api/2.0/snippets/inteligr8/AzMgbp/80fdd26a6b3769a63cdc6b54bf1f39e378545cf7/files/snippet.txt">
+	
+	<!-- Naming & Organization -->
+	<shortname>Clear ASIE Node/Shard Registry</shortname>
+	<family>Inteligr8 ASIE</family>
+	<description><![CDATA[
+		<p>Clears all meta-data about the ASIE shard nodes and instances registred with ACS.
+			This is more extreme than the OOTB purge capability, which sometimes errors rather than purging.
+			This will avoid those errors, clearing all shard registration information regardless of how mess up they may be.</p>
+		<p>If there are no shards, this will effectively do nothing.</p>
+		<p>The following status codes should be expected:</p>
+		<dl>
+			<dt>200</dt>
+			<dd>OK</dd>
+		</dl>
+	]]></description>
+	
+	<!-- Endpoint Configuration -->
+	<url>/inteligr8/asie/shards</url>
+	<url>/inteligr8/asie/nodes</url>
+	
+	<!-- Security -->
+	<authentication>admin</authentication>
+	
+	<!-- Functionality -->
+	<cache>
+		<never>false</never>
+		<public>false</public>
+	</cache>
+	
+</webscript> 
