@@ -16,6 +16,7 @@
 		<maven.compiler.source>11</maven.compiler.source>
 		<maven.compiler.target>11</maven.compiler.target>
 		<maven.compiler.release>11</maven.compiler.release>
+		<maven.deploy.skip>true</maven.deploy.skip>
 
 		<alfresco.platform.version>6.0.0</alfresco.platform.version>
 	</properties>
