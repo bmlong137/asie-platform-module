@@ -10,7 +10,7 @@
 	
 	<name>ASIE Platform Module Parent</name>
 	<description>An Alfresco Content Services Platform Module for expanded Alfresco Search Services &amp; Insight Engine integration.</description>
-	<url>https://bitbucket.org/inteligr8/attribute-cleaner-platform-module</url>
+	<url>https://bitbucket.org/inteligr8/asie-platform-module</url>
 
 	<licenses>
 		<license>
