@@ -70,7 +70,8 @@
 	<modules>
 		<module>solr-api</module>
 		<module>asie-api</module>
-		<module>module</module>
+		<module>shared</module>
+		<module>enterprise-module</module>
 	</modules>
 
 	<profiles>
