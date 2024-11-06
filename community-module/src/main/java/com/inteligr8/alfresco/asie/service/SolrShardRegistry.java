@@ -8,8 +8,8 @@ import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
 import java.util.Map.Entry;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,34 +21,15 @@ import org.alfresco.repo.index.shard.ShardInstance;
 import org.alfresco.repo.index.shard.ShardMethodEnum;
 import org.alfresco.repo.index.shard.ShardRegistry;
 import org.alfresco.repo.index.shard.ShardState;
-import org.alfresco.repo.search.impl.QueryParserUtils;
-import org.alfresco.repo.search.impl.parsers.AlfrescoFunctionEvaluationContext;
-import org.alfresco.repo.search.impl.parsers.CMISLexer;
-import org.alfresco.repo.search.impl.parsers.FTSLexer;
-import org.alfresco.repo.search.impl.parsers.FTSParser;
-import org.alfresco.repo.search.impl.parsers.FTSQueryParser;
-import org.alfresco.repo.search.impl.querymodel.Conjunction;
-import org.alfresco.repo.search.impl.querymodel.Constraint;
-import org.alfresco.repo.search.impl.querymodel.Disjunction;
-import org.alfresco.repo.search.impl.querymodel.FunctionalConstraint;
-import org.alfresco.repo.search.impl.querymodel.QueryEngine;
-import org.alfresco.repo.search.impl.querymodel.QueryModelFactory;
-import org.alfresco.repo.search.impl.querymodel.QueryOptions;
-import org.alfresco.repo.search.impl.querymodel.QueryOptions.Connective;
-import org.alfresco.repo.search.impl.querymodel.impl.BaseConstraint;
-import org.alfresco.repo.search.impl.querymodel.impl.lucene.LuceneQueryBuilderComponent;
+import org.alfresco.repo.lock.JobLockService;
 import org.alfresco.service.cmr.attributes.AttributeService;
 import org.alfresco.service.cmr.attributes.AttributeService.AttributeQueryCallback;
+import org.alfresco.service.cmr.dictionary.DataTypeDefinition;
 import org.alfresco.service.cmr.dictionary.DictionaryService;
 import org.alfresco.service.cmr.search.SearchParameters;
-import org.alfresco.service.cmr.search.SearchParameters.Operator;
-import org.alfresco.service.cmr.search.SearchService;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
-import org.antlr.runtime.ANTLRStringStream;
-import org.antlr.runtime.CharStream;
-import org.antlr.runtime.CommonTokenStream;
-import org.antlr.runtime.tree.CommonTree;
+import org.apache.commons.lang3.ObjectUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +40,12 @@ import org.springframework.extensions.surf.util.AbstractLifecycleBean;
 import org.springframework.stereotype.Component;
 
 import com.inteligr8.alfresco.asie.Constants;
+import com.inteligr8.alfresco.asie.cache.MultiValueCache;
+import com.inteligr8.alfresco.asie.compute.QueryInspector;
+import com.inteligr8.alfresco.asie.compute.QueryInspector.QueryRangeValue;
+import com.inteligr8.alfresco.asie.compute.QueryInspector.QuerySingleValue;
+import com.inteligr8.alfresco.asie.compute.QueryInspector.QueryValue;
+import com.inteligr8.alfresco.asie.compute.QueryInspectorFactory;
 import com.inteligr8.alfresco.asie.model.Node;
 import com.inteligr8.alfresco.asie.model.ShardSet;
 
@@ -67,6 +54,8 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 	
 	private final Logger logger = LoggerFactory.getLogger(this.getClass());
 	private final Pattern coreShardPattern = Pattern.compile("(.+)-[0-9]+");
+	
+	private final QName shardLock = QName.createQName(Constants.NAMESPACE_ASIE, "shardLock");
 	
 	@Autowired
 	private ShardStateService sss;
@@ -79,20 +68,29 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 	private NamespaceService namespaceService;
 	
 	@Autowired
-	@Qualifier(Constants.BEAN_SHARD_STATE_CACHE)
-	private SimpleCache<ShardInstance, ShardState> onlineShardCache;
+	private DictionaryService dictionaryService;
+	
+	@Autowired
+	private QueryInspectorFactory queryInspectorFactory;
+	
+	@Autowired
+	private JobLockService jobLockService;
+	
+	@Autowired
+	@Qualifier(Constants.BEAN_FLOC_SHARD_NODE_CACHE)
+	private SimpleCache<Floc, Map<Integer, Set<ShardInstance>>> flocShardNodeCache;
+	
+	@Autowired
+	@Qualifier(Constants.BEAN_ONLINE_SHARD_STATE_CACHE)
+	private SimpleCache<ShardInstance, ShardState> onlineNodeShardStateCache;
 	
 	@Autowired
 	@Qualifier(Constants.BEAN_OFFILINE_SHARD_STATE_CACHE)
-	private SimpleCache<ShardInstance, ShardState> offlineShardCache;
+	private SimpleCache<ShardInstance, ShardState> offlineNodeShardStateCache;
 	
 	@Autowired
 	@Qualifier(Constants.BEAN_CORE_EXPLICIT_CACHE)
 	private SimpleCache<String, QName> coreExplicitIdCache;
-	
-	@Autowired
-	@Qualifier(Constants.BEAN_FLOC_CACHE)
-	private SimpleCache<Floc, Boolean> flocCache;
 	
 	@Value("${inteligr8.asie.registerUnknownShardOffline}")
 	private boolean registerOffline;
@@ -105,64 +103,99 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 	
 	@Override
 	protected void onBootstrap(ApplicationEvent event) {
-		this.attrService.getAttributes(new AttributeQueryCallback() {
-			@Override
-			public boolean handleAttribute(Long id, Serializable value, Serializable[] keys) {
-				switch ((String) keys[2]) {
-					case Constants.ATTR_STATE:
-						ShardState shardNodeState = (ShardState) value;
-						ShardInstance shardNode = shardNodeState.getShardInstance();
-						cacheShard(shardNode, shardNodeState, (String) keys[1]);
-						
-						if (ShardMethodEnum.EXPLICIT_ID.toString().equals(shardNodeState.getPropertyBag().get("shard.method"))) {
-							String coreName = shardNode.getShard().getFloc().getPropertyBag().get("coreName");
-							if (coreName != null && !coreExplicitIdCache.contains(coreName)) {
-								String property = shardNodeState.getPropertyBag().get("shard.key");
-								QName propertyQname = QName.createQName(property, namespaceService);
-								
-								logger.debug("Mapping core to explicit ID: {} => {}", coreName, propertyQname);
-								coreExplicitIdCache.put(coreName, propertyQname);
-							}
-						}
-						
-						return true;
-					default:
-						return true;
-						
+		String lock = this.jobLockService.getLock(this.shardLock, 2500L, 500L, 10);
+		try {
+			this.attrService.getAttributes(new AttributeQueryCallback() {
+				@Override
+				public boolean handleAttribute(Long id, Serializable value, Serializable[] keys) {
+					switch ((String) keys[2]) {
+						case Constants.ATTR_STATE:
+							ShardState shardNodeState = (ShardState) value;
+							ShardInstance shardNode = shardNodeState.getShardInstance();
+							cacheShard(shardNode, shardNodeState, (String) keys[1]);
+							return true;
+						default:
+							return true;
+							
+					}
 				}
-			}
-		}, Constants.ATTR_ASIE_NODES);
+			}, Constants.ATTR_ASIE_NODE_SHARD);
+		} finally {
+			this.jobLockService.releaseLock(lock, this.shardLock);
+		}
 	}
 	
 	@Override
 	protected void onShutdown(ApplicationEvent event) {
 	}
-	
-	protected void cacheShard(ShardInstance shardNode, ShardState shardNodeState, String nodeId) {
-		SimpleCache<ShardInstance, ShardState> shardCache = this.onlineShardCache;
-		ShardState cachedShardNodeState = this.onlineShardCache.get(shardNode);
+
+	/**
+	 * This is private because it must be wrapped in a cluster-safe lock
+	 */
+	private void cacheShard(ShardInstance shardNode, ShardState shardNodeState, String nodeShardId) {
+		ShardInstance detachedShardNode = this.detach(shardNode);
+		
+		SimpleCache<ShardInstance, ShardState> shardCache = this.onlineNodeShardStateCache;
+		ShardState cachedShardNodeState = this.onlineNodeShardStateCache.get(detachedShardNode);
 		if (cachedShardNodeState == null) {
-			cachedShardNodeState = this.offlineShardCache.get(shardNode);
-			shardCache = this.offlineShardCache;
+			cachedShardNodeState = this.offlineNodeShardStateCache.get(detachedShardNode);
+			shardCache = this.offlineNodeShardStateCache;
 		}
+
+		Shard shard = shardNode.getShard();
+		this.putPutAdd(this.flocShardNodeCache, shard.getFloc(), shard.getInstance(), detachedShardNode);
 		
 		if (cachedShardNodeState == null) {
-			Boolean online = (Boolean) this.attrService.getAttribute(Constants.ATTR_ASIE_NODES, nodeId, Constants.ATTR_ONLINE);
+			Boolean online = (Boolean) this.attrService.getAttribute(Constants.ATTR_ASIE_NODE_SHARD, nodeShardId, Constants.ATTR_ONLINE);
 			if (online != null) {
 				if (online.booleanValue()) {
-					this.onlineShardCache.put(shardNode, cachedShardNodeState);
+					this.onlineNodeShardStateCache.put(detachedShardNode, cachedShardNodeState);
 				} else {
-					this.offlineShardCache.put(shardNode, cachedShardNodeState);
+					this.offlineNodeShardStateCache.put(detachedShardNode, cachedShardNodeState);
 				}
 			} else {
 				if (this.registerOffline) {
-					this.offlineShardCache.put(shardNode, cachedShardNodeState);
+					this.offlineNodeShardStateCache.put(detachedShardNode, cachedShardNodeState);
 				} else {
-					this.onlineShardCache.put(shardNode, cachedShardNodeState);
+					this.onlineNodeShardStateCache.put(detachedShardNode, cachedShardNodeState);
 				}
 			}
 		} else if (cachedShardNodeState.getLastIndexedTxId() < shardNodeState.getLastIndexedTxId()) {
-			shardCache.put(shardNode, shardNodeState);
+			// update the cached state if the state's last indexes transaction is later
+			shardCache.put(shardNode, this.detach(shardNodeState));
+		}
+		
+		switch (shardNode.getShard().getFloc().getShardMethod()) {
+			case EXPLICIT_ID:
+				cacheExplicitShard(shardNode, shardNodeState);
+				break;
+			default:
+		}
+	}
+	
+	private void cacheExplicitShard(ShardInstance shardNode, ShardState shardNodeState) {
+		String coreName = shardNode.getShard().getFloc().getPropertyBag().get("coreName");
+		if (coreName != null && !this.coreExplicitIdCache.contains(coreName)) {
+			String property = shardNodeState.getPropertyBag().get("shard.key");
+			QName propertyQName = QName.createQName(property, this.namespaceService);
+			
+			this.logger.debug("Mapping core to explicit ID: {} => {}", coreName, propertyQName);
+			this.coreExplicitIdCache.put(coreName, propertyQName);
+		}
+	}
+	
+	@Override
+	public void registerShardState(ShardState shardNodeState) {
+		ShardInstance shardNode = shardNodeState.getShardInstance();
+		Node node = new Node(shardNode);
+		this.fixFlocPropertyBag(shardNodeState);
+		
+		String lock = this.jobLockService.getLock(this.shardLock, 2500L, 500L, 10);
+		try {
+			this.cacheShard(shardNode, shardNodeState, node.getId());
+			this.persistShards();
+		} finally {
+			this.jobLockService.releaseLock(lock, this.shardLock);
 		}
 	}
 	
@@ -182,25 +215,50 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 	}
 	
 	protected String extractCoreName(String coreShardName) {
-		Matcher matcher = coreShardPattern.matcher(coreShardName);
+		Matcher matcher = this.coreShardPattern.matcher(coreShardName);
 		if (!matcher.matches())
 			return null;
 		return matcher.group(1);
 	}
 	
-	@Override
-	public void registerShardState(ShardState shardNodeState) {
-		ShardInstance shardNode = shardNodeState.getShardInstance();
-		Node node = new Node(shardNode);
-		this.fixFlocPropertyBag(shardNodeState);
-		this.cacheShard(shardNode, shardNodeState, node.getId());
+	/**
+	 * This is private because it must be wrapped in a cluster-safe lock
+	 */
+	private void persistShards() {
+		long onlineExpired = System.currentTimeMillis() - this.offlineIdleShardInSeconds * 1000L;
+		long offlineExpired = System.currentTimeMillis() - this.forgetOfflineShardInSeconds * 1000L;
+		
+		for (ShardInstance shardNode : this.onlineNodeShardStateCache.getKeys()) {
+			String nodeShardId = new Node(shardNode).getId() + ";" + shardNode.getShard().getInstance();
+			ShardState shardNodeState = this.onlineNodeShardStateCache.get(shardNode);
+			if (shardNodeState.getLastUpdated() < onlineExpired) {
+				this.logger.warn("Taking shard offline: {}", shardNode);
+				this.onlineNodeShardStateCache.remove(shardNode);
+				this.offlineNodeShardStateCache.put(shardNode, shardNodeState);
+			} else {
+				this.attrService.setAttribute(shardNodeState, Constants.ATTR_ASIE_NODE_SHARD, nodeShardId, Constants.ATTR_STATE);
+				this.attrService.setAttribute(Boolean.TRUE, Constants.ATTR_ASIE_NODE_SHARD, nodeShardId, Constants.ATTR_ONLINE);
+			}
+		}
+
+		for (ShardInstance shardNode : this.offlineNodeShardStateCache.getKeys()) {
+			String nodeShardId = new Node(shardNode).getId() + ";" + shardNode.getShard().getInstance();
+			ShardState shardNodeState = this.offlineNodeShardStateCache.get(shardNode);
+			if (shardNodeState.getLastUpdated() < offlineExpired) {
+				this.logger.info("Forgetting about already offline shard: {}", shardNode);
+				this.offlineNodeShardStateCache.remove(shardNode);
+			} else {
+				this.attrService.setAttribute(shardNodeState, Constants.ATTR_ASIE_NODE_SHARD, nodeShardId, Constants.ATTR_STATE);
+				this.attrService.setAttribute(Boolean.FALSE, Constants.ATTR_ASIE_NODE_SHARD, nodeShardId, Constants.ATTR_ONLINE);
+			}
+		}
 	}
 	
 	@Override
 	public Map<Floc, Map<Shard, Set<ShardState>>> getFlocs() {
 		Map<Floc, Map<Shard, Set<ShardState>>> flocs = new HashMap<>();
 		
-		for (ShardInstance shardNode : this.onlineShardCache.getKeys()) {
+		for (ShardInstance shardNode : this.onlineNodeShardStateCache.getKeys()) {
 			Floc floc = shardNode.getShard().getFloc();
 			
 			Map<Shard, Set<ShardState>> shards = flocs.get(floc);
@@ -211,7 +269,7 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 			if (shardNodeStates == null)
 				shards.put(shardNode.getShard(), shardNodeStates = new HashSet<>());
 			
-			ShardState shardNodeState = this.onlineShardCache.get(shardNode);
+			ShardState shardNodeState = this.onlineNodeShardStateCache.get(shardNode);
 			if (shardNodeState != null) // in case it was removed during the looping (very rare)
 				shardNodeStates.add(shardNodeState);
 		}
@@ -229,20 +287,20 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 		long onlineExpired = System.currentTimeMillis() - this.offlineIdleShardInSeconds * 1000L;
 		long offlineExpired = System.currentTimeMillis() - this.forgetOfflineShardInSeconds * 1000L;
 		
-		for (ShardInstance shardNode : this.onlineShardCache.getKeys()) {
-			ShardState shardNodeState = this.onlineShardCache.get(shardNode);
+		for (ShardInstance shardNode : this.onlineNodeShardStateCache.getKeys()) {
+			ShardState shardNodeState = this.onlineNodeShardStateCache.get(shardNode);
 			if (shardNodeState.getLastUpdated() < onlineExpired) {
 				this.logger.warn("Taking shard offline: {}", shardNode);
-				this.onlineShardCache.remove(shardNode);
-				this.offlineShardCache.put(shardNode, shardNodeState);
+				this.onlineNodeShardStateCache.remove(shardNode);
+				this.offlineNodeShardStateCache.put(shardNode, shardNodeState);
 			}
 		}
 
-		for (ShardInstance shardNode : this.offlineShardCache.getKeys()) {
-			ShardState shardNodeState = this.offlineShardCache.get(shardNode);
+		for (ShardInstance shardNode : this.offlineNodeShardStateCache.getKeys()) {
+			ShardState shardNodeState = this.offlineNodeShardStateCache.get(shardNode);
 			if (shardNodeState.getLastUpdated() < offlineExpired) {
 				this.logger.info("Forgetting about already offline shard: {}", shardNode);
-				this.offlineShardCache.remove(shardNode);
+				this.offlineNodeShardStateCache.remove(shardNode);
 			}
 		}
 	}
@@ -256,7 +314,7 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 	public Set<Integer> getShardInstanceList(String coreName) {
 		Set<Integer> shardIds = new HashSet<>();
 		
-		for (ShardInstance shardNode : this.onlineShardCache.getKeys()) {
+		for (ShardInstance shardNode : this.onlineNodeShardStateCache.getKeys()) {
 			shardIds.add(shardNode.getShard().getInstance());
 		}
 		
@@ -270,94 +328,94 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 	
 	@Override
 	public List<ShardInstance> getIndexSlice(SearchParameters searchParameters) {
-		for (Floc floc : this.flocCache.getKeys()) {
-			Set<Integer> shardIds = new HashSet<>();
+		if (searchParameters.getQuery() == null)
+			return Collections.emptyList();
+		
+		List<ShardInstance> bestShards = null;
+		
+		for (Floc floc : this.flocShardMultiCache.getKeys()) {
+			List<ShardInstance> shards = new LinkedList<>();
 			
 			switch (floc.getShardMethod()) {
 				case EXPLICIT_ID:
 					String property = floc.getPropertyBag().get("shard.key");
-					// check filters and other parameters
-					if (searchParameters.getQuery() != null) {
-						SearchTerm term = this.extractPropertySearchTeam(searchParameters, property);
-						if (term != null && term.operator.equals("=")) {
-							try {
-								shardIds.add(Integer.parseInt(term.value));
-							} catch (NumberFormatException nfe) {
-								// skip
-							}
+					QName propertyQName = QName.createQName(property, this.namespaceService);
+					DataTypeDefinition dtdef = this.dictionaryService.getProperty(propertyQName).getDataType();
+					
+					QueryInspector inspector = this.queryInspectorFactory.selectQueryInspector(searchParameters);
+					if (inspector == null)
+						continue;
+					
+					Set<Integer> shardIds = new HashSet<>();
+					List<QueryValue> values = inspector.findRequiredPropertyValues(searchParameters.getQuery(), searchParameters.getDefaultOperator(), propertyQName, dtdef);
+					for (QueryValue value : values) {
+						if (value instanceof QuerySingleValue<?>) {
+							@SuppressWarnings("unchecked")
+							Number num = ((QuerySingleValue<? extends Number>) value).getValue();
+							shardIds.add(num.intValue());
+						} else if (value instanceof QueryRangeValue<?>) {
+							@SuppressWarnings("unchecked")
+							QueryRangeValue<? extends Number> num = (QueryRangeValue<? extends Number>) value;
+							int start = num.getStart().intValue();
+							if (!num.isIncludeStart())
+								start++;
+							int end = num.getStart().intValue();
+							if (!num.isIncludeEnd())
+								end--;
+							for (int shardId = start; shardId <= end; shardId++)
+								shardIds.add(shardId);
 						}
 					}
+					
+					// shardIds to shardInstances
 					break;
+				default:
+					// make no determination
 			}
+			
+			if (!shards.isEmpty() && (bestShards == null || shards.size() < bestShards.size()))
+				bestShards = shards;
 		}
-		searchParameters.get
-		// TODO Auto-generated method stub
-		return null;
+		
+		return bestShards;
 	}
 	
-	private SearchTerm extractPropertySearchTeam(SearchParameters searchParameters, String property) {
-		switch (searchParameters.getLanguage()) {
-			case SearchService.LANGUAGE_CMIS_ALFRESCO:
-			case SearchService.LANGUAGE_CMIS_STRICT:
-			case SearchService.LANGUAGE_INDEX_CMIS:
-			case SearchService.LANGUAGE_SOLR_CMIS:
-				return this.extractCmisPropertySearchTerm(searchParameters, property, "=");
-			case SearchService.LANGUAGE_FTS_ALFRESCO:
-			case SearchService.LANGUAGE_INDEX_ALFRESCO:
-			case SearchService.LANGUAGE_INDEX_FTS_ALFRESCO:
-			case SearchService.LANGUAGE_LUCENE:
-			case SearchService.LANGUAGE_SOLR_ALFRESCO:
-			case SearchService.LANGUAGE_SOLR_FTS_ALFRESCO:
-				return this.extractFtsPropertySearchTerm(searchParameters, "=@" + property);
-			default:
-				return null;
-		}
+	protected List<ShardInstance> getIndexSlice() {
+		
 	}
 	
-	@Autowired
-	private QueryEngine queryEngine;
-	
-	@Autowired
-	private DictionaryService dictionaryService;
-	
-	private SearchTerm extractFtsPropertySearchTerm(SearchParameters searchParameters, String field) {
-		// TODO include filter and other possible constraints
-		
-		if (searchParameters.getQuery() == null)
-			return null;
-
-        CharStream cs = new ANTLRStringStream(searchParameters.getQuery());
-        FTSLexer lexer = new FTSLexer(cs);
-        CommonTokenStream tokens = new CommonTokenStream(lexer);
-        FTSParser parser = new FTSParser(tokens);
-        parser.setDefaultFieldConjunction(searchParameters.getDefaultFTSOperator().equals(Operator.AND));
-        parser.setMode(searchParameters.getDefaultFTSOperator().equals(Operator.AND) ? FTSParser.Mode.DEFAULT_CONJUNCTION : FTSParser.Mode.DEFAULT_DISJUNCTION);
-        CommonTree ftsNode = (CommonTree) parser.ftsQuery().getTree();
+	private ShardInstance detach(ShardInstance shardNode) {
+		ShardInstance detachedShardNode = new ShardInstance();
+		detachedShardNode.setHostName(shardNode.getHostName());
+		detachedShardNode.setPort(shardNode.getPort());
+		detachedShardNode.setBaseUrl(shardNode.getBaseUrl());
+		return detachedShardNode;
 	}
 	
-	private SearchTerm extractCmisPropertySearchTerm(SearchParameters searchParameters, String field, String operator) {
-		// TODO include filter and other possible constraints
-		
-		if (searchParameters.getQuery() == null)
-			return null;
-
-        CharStream cs = new ANTLRStringStream(searchParameters.getQuery());
-		CMISLexer lexer = new CMISLexer();
-        CommonTokenStream tokens = new CommonTokenStream(lexer);
-        FTSParser parser = new FTSParser(tokens);
-        parser.setDefaultFieldConjunction(searchParameters.getDefaultFTSOperator().equals(Operator.AND));
-        parser.setMode(searchParameters.getDefaultFTSOperator().equals(Operator.AND) ? FTSParser.Mode.DEFAULT_CONJUNCTION : FTSParser.Mode.DEFAULT_DISJUNCTION);
-        CommonTree ftsNode = (CommonTree) parser.ftsQuery().getTree();
+	private ShardState detach(ShardState shardState) {
+		ShardState detachedShardState = new ShardState();
+		detachedShardState.setLastIndexedChangeSetCommitTime(shardState.getLastIndexedChangeSetCommitTime());
+		detachedShardState.setLastIndexedChangeSetId(shardState.getLastIndexedChangeSetId());
+		detachedShardState.setLastIndexedTxCommitTime(shardState.getLastIndexedTxCommitTime());
+		detachedShardState.setLastIndexedTxId(shardState.getLastIndexedTxId());
+		detachedShardState.setLastUpdated(shardState.getLastUpdated());
+		detachedShardState.setMaster(shardState.isMaster());
+		detachedShardState.setPropertyBag(shardState.getPropertyBag());
+		return detachedShardState;
 	}
 	
+	private <K1 extends Serializable, K2, V> boolean putPutAdd(SimpleCache<K1, Map<K2, Set<V>>> cache, K1 cacheKey, K2 mapKey, V mapValue) {
+		Map<K2, Set<V>> map = cache.get(cacheKey);
+		if (map == null)
+			map = new HashMap<>();
+		return this.putAdd(map, mapKey, mapValue);
+	}
 	
-	
-	private class SearchTerm {
-		
-		private String field;
-		private String operator;
-		private String value;
-		
+	private <K, V> boolean putAdd(Map<K, Set<V>> map, K key, V value) {
+		Set<V> set = map.get(key);
+		if (set == null)
+			set = new HashSet<>();
+		return set.add(value);
 	}
 
 }

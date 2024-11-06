@@ -17,7 +17,7 @@
 
 	<properties>
 		<alfresco.sdk.version>5.2.0</alfresco.sdk.version>
-		<alfresco.platform.version>23.3.0</alfresco.platform.version>
+		<alfresco.platform.version>7.0.0</alfresco.platform.version>
 	</properties>
 
 	<dependencyManagement>
