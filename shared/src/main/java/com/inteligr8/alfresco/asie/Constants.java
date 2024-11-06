@@ -2,6 +2,8 @@ package com.inteligr8.alfresco.asie;
 
 public interface Constants {
 	
+	static final String NAMESPACE_ASIE = "http://inteligr8.com/alfresco/asie";
+	
 	static final String QUALIFIER_ASIE = "asie";
 
 	// OOTB
@@ -15,7 +17,7 @@ public interface Constants {
 	static final String BEAN_SHARD_REGISTRY = "asie.ShardRegistry";
 
 	static final String ATTR_ASIE = "inteligr8.asie";
-	static final String ATTR_ASIE_NODES = "inteligr8.asie.nodes";
+	static final String ATTR_ASIE_NODE_SHARD = "inteligr8.asie.nodeShard";
 	static final String ATTR_STATE = "state";
 	static final String ATTR_ONLINE = "online";
 	static final String ATTR_UNLOADED = "unloadedNode.cores";
