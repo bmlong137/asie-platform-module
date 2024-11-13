@@ -4,24 +4,40 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-import org.alfresco.repo.index.shard.Floc;
-import org.alfresco.repo.index.shard.ShardState;
+import org.alfresco.repo.index.shard.ShardMethodEnum;
+import org.alfresco.service.cmr.repository.StoreRef;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
-import com.inteligr8.alfresco.asie.model.ShardSet;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.inteligr8.alfresco.asie.model.ShardSet;
 
 @JsonInclude(Include.NON_EMPTY)
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class ShardSetInfo {
+public class ShardSetInfo implements ResponseInfo {
+	
+	public static ShardSetInfo from(ShardSet shardSet) {
+		return new ShardSetInfo(shardSet);
+	}
 
 	@JsonProperty
-	private String methodSpec;
+	private String spec;
+
+	@JsonProperty
+	private ShardMethodEnum method;
+
+	@JsonProperty
+	private boolean fulltextEnabled;
+
+	@JsonProperty
+	private String template;
 	
 	@JsonProperty
-	private int shardCount;
+	private Set<StoreRef> storeRefs;
+
+	@JsonProperty
+	private Short shardCount;
 
 	@JsonProperty
 	private Map<Integer, ShardInfo> shards;
@@ -32,25 +48,60 @@ public class ShardSetInfo {
 	public ShardSetInfo() {
 	}
 	
-	public ShardSetInfo(Floc floc, ShardState anyShardNode) {
-		ShardSet shardSet = new ShardSet(floc, anyShardNode);
-		this.methodSpec = shardSet.toSpec();
-		this.setShardCount(floc.getNumberOfShards());
+	protected ShardSetInfo(ShardSet shardSet) {
+		this.spec = shardSet.toSpec();
+		this.method = shardSet.getMethod();
+		this.fulltextEnabled = shardSet.hasContent();
+		this.template = shardSet.getTemplate();
+		this.storeRefs = shardSet.getStoreRefs();
+		this.shardCount = shardSet.getShards();
 	}
 
-	public String getMethodSpec() {
-		return this.methodSpec;
+	public String getSpec() {
+		return this.spec;
 	}
 	
-	public void setMethodSpec(String methodSpec) {
-		this.methodSpec = methodSpec;
+	public void setSpec(String spec) {
+		this.spec = spec;
 	}
-
-	public int getShardCount() {
+	
+	public ShardMethodEnum getMethod() {
+		return method;
+	}
+	
+	public void setMethod(ShardMethodEnum method) {
+		this.method = method;
+	}
+	
+	public boolean isFulltextEnabled() {
+		return fulltextEnabled;
+	}
+	
+	public void setFulltextEnabled(boolean fulltextEnabled) {
+		this.fulltextEnabled = fulltextEnabled;
+	}
+	
+	public String getTemplate() {
+		return template;
+	}
+	
+	public void setTemplate(String template) {
+		this.template = template;
+	}
+	
+	public Set<StoreRef> getStoreRefs() {
+		return storeRefs;
+	}
+	
+	public void setStoreRefs(Set<StoreRef> storeRefs) {
+		this.storeRefs = storeRefs;
+	}
+	
+	public Short getShardCount() {
 		return shardCount;
 	}
-
-	public void setShardCount(int shardCount) {
+	
+	public void setShardCount(Short shardCount) {
 		this.shardCount = shardCount;
 	}
 

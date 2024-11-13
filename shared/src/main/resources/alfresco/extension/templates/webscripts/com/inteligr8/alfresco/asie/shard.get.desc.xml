@@ -8,12 +8,10 @@
 		<p>Retrieve meta-data about the specified ASIE shard registered with ACS.</p>
 		<p>The following path and query parameters are expected or supported:</p>
 		<dl>
-			<dt>shardSet</dt>
-			<dd>A shard method combined with its distinguishing properties;
-				methods: MOD_ACL_ID, ACL_ID, DB_ID, DB_ID_RANGE, DATE, PROPERTY, EXPLICIT_ID;
-				e.g. PROPERTY;key:cm:created;regex:^d{4} or DB_ID</dd>
+			<dt>shardCore</dt>
+			<dd>A core name (prefix) for the ASIE shard (e.g. alfresco)</dd>
 			<dt>shardId</dt>
-			<dd>A number starting at 1</dd>
+			<dd>A numeric shard ID for the ASIE shard (e.g. 0)</dd>
 			<dt>sampleHashType</dt>
 			<dd>A sample hash type; Sample hash types: PropertyYear, PropertyQuarter, PropertyMonth, PropertyWeek</dd>
 		</dl>
@@ -58,7 +56,7 @@
 	]]></description>
 	
 	<!-- Endpoint Configuration -->
-	<url>/inteligr8/asie/shard/{shardSet}/{shardId}?includeSampleHashes={includeSampleHashes?}</url>
+	<url>/inteligr8/asie/shard/{shardCore}/{shardId}?includeSampleHashes={includeSampleHashes?}</url>
 	<format default="json">any</format>
 	
 	<!-- Security -->

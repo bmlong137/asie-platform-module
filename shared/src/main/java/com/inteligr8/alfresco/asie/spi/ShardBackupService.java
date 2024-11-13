@@ -1,17 +1,14 @@
 package com.inteligr8.alfresco.asie.spi;
 
-import java.util.Collection;
-
-import org.alfresco.repo.index.shard.ShardState;
-
-import com.inteligr8.alfresco.asie.model.Node;
+import com.inteligr8.alfresco.asie.model.ShardSet;
+import com.inteligr8.alfresco.asie.model.SolrHost;
 
 public interface ShardBackupService {
 	
-	Node fetchNode(Collection<ShardState> shardNodes);
+	SolrHost selectNode(ShardSet shardSet, int shardId, SolrHost bestNode);
 	
 	void forget();
 	
-	void forget(ShardState shardNode);
+	void forget(ShardSet shardSet, int shardId);
 
 }

@@ -34,7 +34,8 @@ public class ShardStateService implements com.inteligr8.alfresco.asie.spi.ShardS
 	@Autowired
 	@Qualifier(Constants.BEAN_SHARD_GUID_CACHE)
     private SimpleCache<ShardInstance, String> shardToGuidCache;
-	
+
+	@Override
 	public void clear() {
 		this.logger.info("Removing all nodes/shards from the shard registry");
 		
@@ -76,7 +77,7 @@ public class ShardStateService implements com.inteligr8.alfresco.asie.spi.ShardS
 			this.shardToGuidCache.remove(shardState.getShardInstance());
 		}
 	}
-	
+
 	public void iterate(AttributeQueryCallback callback) {
 		this.attrService.getAttributes(callback, EnterpriseConstants.ATTR_SHARD_STATE);
 	}
