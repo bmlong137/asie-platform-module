@@ -2,7 +2,7 @@
 		xsi:noNamespaceSchemaLocation="https://bitbucket.org/!api/2.0/snippets/inteligr8/AzMgbp/80fdd26a6b3769a63cdc6b54bf1f39e378545cf7/files/snippet.txt">
 		
 	<!-- Naming & Organization -->
-	<shortname>Adds ASIE Node to Registry</shortname>
+	<shortname>Adds ASIE Node/Shard to Registry</shortname>
 	<family>Inteligr8 ASIE</family>
 	<description><![CDATA[
 		<p>Loads an ASIE shard on a single ASIE node, which will eventually register with ACS.</p>
