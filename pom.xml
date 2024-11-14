@@ -72,6 +72,7 @@
 		<module>asie-api</module>
 		<module>shared</module>
 		<module>enterprise-module</module>
+		<module>community-module</module>
 	</modules>
 
 	<profiles>
