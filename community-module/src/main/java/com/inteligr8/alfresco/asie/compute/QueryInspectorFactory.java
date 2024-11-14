@@ -1,5 +1,6 @@
 package com.inteligr8.alfresco.asie.compute;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -14,7 +15,7 @@ public class QueryInspectorFactory implements InitializingBean {
 	@Autowired
 	private List<QueryInspector> inspectors;
 	
-	private Map<String, QueryInspector> languageInspectorMap;
+	private Map<String, QueryInspector> languageInspectorMap = new HashMap<>();
 	
 	@Override
 	public void afterPropertiesSet() throws Exception {

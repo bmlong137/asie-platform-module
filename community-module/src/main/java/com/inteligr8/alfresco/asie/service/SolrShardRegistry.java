@@ -24,12 +24,14 @@ import org.alfresco.service.cmr.dictionary.DictionaryService;
 import org.alfresco.service.cmr.search.SearchParameters;
 import org.alfresco.service.namespace.NamespaceService;
 import org.alfresco.service.namespace.QName;
+import org.antlr.runtime.RecognitionException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEvent;
+import org.springframework.context.annotation.Primary;
 import org.springframework.extensions.surf.util.AbstractLifecycleBean;
 import org.springframework.stereotype.Component;
 
@@ -50,6 +52,7 @@ import com.inteligr8.alfresco.cachext.CollectionCache;
 import com.inteligr8.alfresco.cachext.MultiValueCache;
 
 @Component
+@Primary
 public class SolrShardRegistry extends AbstractLifecycleBean implements ShardRegistry {
 	
 	private final Logger logger = LoggerFactory.getLogger(this.getClass());
@@ -108,8 +111,8 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 	@Qualifier(CommunityConstants.BEAN_CORE_EXPLICIT_CACHE)
 	private SimpleCache<String, QName> coreExplicitIdCache;
 	
-	@Value("${inteligr8.asie.registerUnknownShardOffline}")
-	private boolean registerOffline;
+	@Value("${inteligr8.asie.registerUnknownShardDisabled}")
+	private boolean registerDisabled;
 	
 	@Value("${inteligr8.asie.offlineIdleShardInSeconds}")
 	private int offlineIdleShardInSeconds;
@@ -212,7 +215,7 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 		try {
 			this.persistShardSetCache();
 			this.persistNodeCache();
-			this.persistShardNodeCache();
+			this.persistShardNodesCache();
 			this.persistShardInstanceCache();
 		} finally {
 			this.jobLockService.releaseLock(lockId, this.shardLock);
@@ -258,7 +261,7 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 		}, CommunityConstants.ATTR_ASIE_NODE, CommunityConstants.ATTR_DISABLE);
 	}
 	
-	private void persistShardNodeCache() {
+	private void persistShardNodesCache() {
 		// add anything missing
 		// update anything changed
 		for (Shard shard : this.shardNodesCache.getKeys()) {
@@ -277,17 +280,7 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 		// update anything changed
 		for (ShardInstance shardNode : this.shardInstanceStatesCache.getKeys()) {
 			ShardInstanceState state = this.shardInstanceStatesCache.get(shardNode);
-			ShardInstanceState currentState = (ShardInstanceState) this.attrService.getAttribute(CommunityConstants.ATTR_ASIE_SHARD_NODE, CommunityConstants.ATTR_OBJECT, shardNode);
-			if (currentState != null) {
-				if (currentState.compareTo(state) >= 0) {
-					// do nothing
-				} else {
-					this.logger.debug("The persisted state was old; updating: {}: {} => {}", shardNode, currentState, state);
-					this.attrService.setAttribute(state, CommunityConstants.ATTR_ASIE_SHARD_NODE, CommunityConstants.ATTR_OBJECT, shardNode);
-				}
-			} else {
-				this.attrService.setAttribute(state, CommunityConstants.ATTR_ASIE_SHARD_NODE, CommunityConstants.ATTR_OBJECT, shardNode);
-			}
+			this.checkSetAttribute(state, shardNode);
 		}
 		
 		// we are not removing anything removed from the cache, as it might have expired
@@ -309,15 +302,18 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 		}, CommunityConstants.ATTR_ASIE_SHARD_NODE, CommunityConstants.ATTR_DISABLE);
 	}
 	
-	protected void persistCache(ShardSet shardSet, SolrHost node, Shard shard, ShardInstance shardNode, ShardInstanceState state) {
-		String lockId = this.jobLockService.getLock(this.shardLock, 2000L, 100L, 50);
-		try {
-			this.checkSetAttribute(shardSet, CommunityConstants.ATTR_ASIE_SHARDSET, shardSet.getCore());
-			this.checkSetAttribute(node, CommunityConstants.ATTR_ASIE_NODE, CommunityConstants.ATTR_OBJECT, node.getSpec());
-			this.checkSetAttribute(node, CommunityConstants.ATTR_ASIE_SHARD_NODES, shard, node.getSpec());
-			this.checkSetAttribute(state, CommunityConstants.ATTR_ASIE_SHARD_NODE, CommunityConstants.ATTR_OBJECT, shardNode);
-		} finally {
-			this.jobLockService.releaseLock(lockId, this.shardLock);
+	private void checkSetAttribute(ShardInstanceState state, ShardInstance shardNode) {
+		ShardInstanceState currentState = (ShardInstanceState) this.attrService.getAttribute(CommunityConstants.ATTR_ASIE_SHARD_NODE, CommunityConstants.ATTR_OBJECT, shardNode);
+		if (currentState != null) {
+			if (currentState.compareTo(state) >= 0) {
+				// current state is older (greater; further down the list)
+				// do nothing
+			} else {
+				this.logger.debug("The persisted state was old; updating: {}: {} => {}", shardNode, currentState, state);
+				this.attrService.setAttribute(state, CommunityConstants.ATTR_ASIE_SHARD_NODE, CommunityConstants.ATTR_OBJECT, shardNode);
+			}
+		} else {
+			this.attrService.setAttribute(state, CommunityConstants.ATTR_ASIE_SHARD_NODE, CommunityConstants.ATTR_OBJECT, shardNode);
 		}
 	}
 	
@@ -340,7 +336,28 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 		ShardInstance shardNode = ShardInstance.from(shard, node);
 		ShardInstanceState state = ShardInstanceState.from(shardNodeState);
 		
-		this.persistCache(shardSet, node, shard, shardNode, state);
+		String lockId = this.jobLockService.getLock(this.shardLock, 2500L, 500L, 10);
+		try {
+			if (!this.shardsetsCache.contains(shardSet.getCore()))
+				this.shardsetsCache.put(shardSet.getCore(), shardSet);
+			this.checkSetAttribute(shardSet, CommunityConstants.ATTR_ASIE_SHARDSET, shardSet.getCore());
+			
+			if (!this.nodesCache.contains(node.getSpec()))
+				this.nodesCache.put(node.getSpec(), node);
+			this.checkSetAttribute(node, CommunityConstants.ATTR_ASIE_NODE, CommunityConstants.ATTR_OBJECT, node.getSpec());
+			if (!this.shardNodesCache.contains(shard, node))
+				this.shardNodesCache.add(shard, node);
+			this.checkSetAttribute(node, CommunityConstants.ATTR_ASIE_SHARD_NODES, shard, node.getSpec());
+			
+			ShardInstanceState currentState = this.shardInstanceStatesCache.get(shardNode);
+			if (currentState == null || currentState.compareTo(state) > 0)
+				this.shardInstanceStatesCache.put(shardNode, state);
+			this.checkSetAttribute(state, shardNode);
+			if (this.registerDisabled && !this.shardInstanceDisableCache.contains(shardNode))
+				this.shardInstanceDisableCache.add(shardNode);
+		} finally {
+			this.jobLockService.releaseLock(lockId, this.shardLock);
+		}
 	}
 	
 	@Override
@@ -350,12 +367,17 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 		SolrHost node = SolrHost.from(shardInstance);
 		ShardInstance shardNode = ShardInstance.from(shard, node);
 
-		this.shardInstanceStatesCache.remove(shardNode);
-		this.shardInstanceDisableCache.remove(shardNode);
-		this.shardInstanceUnavailableCache.remove(shardNode);
-		this.nodeDisableCache.remove(node);
-		this.nodeUnavailableCache.remove(node);
-		this.attrService.removeAttribute(CommunityConstants.ATTR_ASIE_SHARD_NODES, shard, node.getSpec());
+		String lockId = this.jobLockService.getLock(this.shardLock, 2500L, 500L, 10);
+		try {
+			this.shardInstanceStatesCache.remove(shardNode);
+			this.shardInstanceDisableCache.remove(shardNode);
+			this.shardInstanceUnavailableCache.remove(shardNode);
+			this.nodeDisableCache.remove(node);
+			this.nodeUnavailableCache.remove(node);
+			this.attrService.removeAttribute(CommunityConstants.ATTR_ASIE_SHARD_NODES, shard, node.getSpec());
+		} finally {
+			this.jobLockService.releaseLock(lockId, this.shardLock);
+		}
 	}
 	
 	@Override
@@ -426,6 +448,8 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 			this.shardInstanceDisableCache.clear();
 			this.shardInstanceUnavailableCache.clear();
 			this.attrService.removeAttributes(CommunityConstants.ATTR_ASIE_SHARD_NODE);
+			
+			this.coreExplicitIdCache.clear();
 		} finally {
 			this.jobLockService.releaseLock(lockId, this.shardLock);
 		}
@@ -497,52 +521,84 @@ public class SolrShardRegistry extends AbstractLifecycleBean implements ShardReg
 		
 		for (String shardSetSpec : this.shardsetsCache.getKeys()) {
 			ShardSet shardSet = this.shardsetsCache.get(shardSetSpec);
-			List<org.alfresco.repo.index.shard.ShardInstance> shards = new LinkedList<>();
 			
-			switch (shardSet.getMethod()) {
-				case EXPLICIT_ID:
-					String property = shardSet.getPrefixedProperty();
-					QName propertyQName = QName.createQName(property, this.namespaceService);
-					DataTypeDefinition dtdef = this.dictionaryService.getProperty(propertyQName).getDataType();
-					
-					QueryInspector inspector = this.queryInspectorFactory.selectQueryInspector(searchParameters);
-					if (inspector == null)
-						continue;
-					
-					Set<Integer> shardIds = new HashSet<>();
-					List<QueryValue> values = inspector.findRequiredPropertyValues(searchParameters.getQuery(), searchParameters.getDefaultOperator(), propertyQName, dtdef);
-					for (QueryValue value : values) {
-						if (value instanceof QuerySingleValue<?>) {
-							@SuppressWarnings("unchecked")
-							Number num = ((QuerySingleValue<? extends Number>) value).getValue();
-							shardIds.add(num.intValue());
-						} else if (value instanceof QueryRangeValue<?>) {
-							@SuppressWarnings("unchecked")
-							QueryRangeValue<? extends Number> num = (QueryRangeValue<? extends Number>) value;
-							int start = num.getStart().intValue();
-							if (!num.isIncludeStart())
-								start++;
-							int end = num.getStart().intValue();
-							if (!num.isIncludeEnd())
-								end--;
-							for (int shardId = start; shardId <= end; shardId++)
-								shardIds.add(shardId);
-						}
-					}
-					
-					shards.addAll(this.getIndexSlice(shardSet, shardIds));
-				default:
-					// make no determination
-			}
+			Set<Integer> shardIds = this.getIndexSlice(searchParameters, shardSet);
+			if (shardIds == null)
+				continue;
+			
+			List<org.alfresco.repo.index.shard.ShardInstance> shards = this.selectRandomNodes(shardSet, shardIds);
 			
 			if (!shards.isEmpty() && (bestShards == null || shards.size() < bestShards.size()))
 				bestShards = shards;
+			if (bestShards != null && bestShards.size() == 1)
+				break;
 		}
 		
 		return bestShards;
 	}
 	
-	protected List<org.alfresco.repo.index.shard.ShardInstance> getIndexSlice(ShardSet shardSet, Collection<Integer> shardIds) {
+	protected Set<Integer> getIndexSlice(SearchParameters searchParameters, ShardSet shardSet) {
+		try {
+			switch (shardSet.getMethod()) {
+				case EXPLICIT_ID:
+					return this.getExplicitIdIndexSlice(searchParameters, shardSet);
+				default:
+					// no optimization available
+					return null;
+			}
+		} catch (RecognitionException re) {
+			this.logger.debug("Failed to parse the query: " + searchParameters.getQuery(), re);
+			// no optimization available
+			return null;
+		}
+	}
+	
+	protected Set<Integer> getExplicitIdIndexSlice(SearchParameters searchParameters, ShardSet shardSet) throws RecognitionException {
+		this.logger.trace("Found {} shard set, which is the highest priority", shardSet.getMethod());
+		
+		QueryInspector inspector = this.queryInspectorFactory.selectQueryInspector(searchParameters);
+		if (inspector == null) {
+			this.logger.debug("The search is using an unsupported query language; unable to optimize for {}: {}", shardSet.getMethod(), searchParameters.getLanguage());
+			return null;
+		}
+		
+		String property = shardSet.getPrefixedProperty();
+		QName propertyQName = QName.createQName(property, this.namespaceService);
+		this.logger.trace("Will attempt to see if search has a required constraint on explicit shard ID property: {}", propertyQName);
+		DataTypeDefinition dtdef = this.dictionaryService.getProperty(propertyQName).getDataType();
+		
+		Set<Integer> shardIds = new HashSet<>();
+		List<QueryValue> values = inspector.findRequiredPropertyValues(searchParameters.getQuery(), searchParameters.getDefaultOperator(), propertyQName, dtdef);
+		this.logger.trace("Found {} matching terms query: {}: {}", values.size(), propertyQName, searchParameters.getQuery());
+		for (QueryValue value : values) {
+			if (value instanceof QuerySingleValue<?>) {
+				@SuppressWarnings("unchecked")
+				Number num = ((QuerySingleValue<? extends Number>) value).getValue();
+				shardIds.add(num.intValue());
+			} else if (value instanceof QueryRangeValue<?>) {
+				@SuppressWarnings("unchecked")
+				QueryRangeValue<? extends Number> num = (QueryRangeValue<? extends Number>) value;
+				int start = num.getStart().intValue();
+				if (!num.isIncludeStart())
+					start++;
+				int end = num.getStart().intValue();
+				if (!num.isIncludeEnd())
+					end--;
+				for (int shardId = start; shardId <= end; shardId++)
+					shardIds.add(shardId);
+			}
+		}
+
+		if (shardIds.isEmpty()) {
+			this.logger.trace("The {} shard set cannot not be used to optimize the query", shardSet.getMethod());
+			return null;
+		}
+		this.logger.debug("The {} shard set was used to optimize the query to use only shards: {}", shardSet.getMethod(), shardIds);
+		
+		return shardIds;
+	}
+	
+	protected List<org.alfresco.repo.index.shard.ShardInstance> selectRandomNodes(ShardSet shardSet, Collection<Integer> shardIds) {
 		List<org.alfresco.repo.index.shard.ShardInstance> shardNodes = new LinkedList<>();
 		
 		for (Integer shardId : shardIds) {
