@@ -31,6 +31,9 @@
 	<!-- Security -->
 	<authentication>admin</authentication>
 	
+	<!-- Transaction -->
+	<transaction>required</transaction>
+	
 	<!-- Functionality -->
 	<cache>
 		<never>false</never>
