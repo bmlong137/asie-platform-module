@@ -5,7 +5,6 @@ import java.io.IOException;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,7 +20,7 @@ import com.inteligr8.rs.ClientCxfImpl;
 
 import jakarta.ws.rs.client.ClientRequestContext;
 
-public abstract class AbstractAsieWebScript extends AbstractWebScript implements InitializingBean {
+public abstract class AbstractAsieWebScript extends AbstractWebScript {
 	
 	private final Logger logger = LoggerFactory.getLogger(this.getClass());
 	
@@ -49,6 +48,7 @@ public abstract class AbstractAsieWebScript extends AbstractWebScript implements
 	
 	@Override
 	public void afterPropertiesSet() throws Exception {
+		super.afterPropertiesSet();
 		this.solrSharedSecret = StringUtils.trimToNull(this.solrSharedSecret);
 	}
     
