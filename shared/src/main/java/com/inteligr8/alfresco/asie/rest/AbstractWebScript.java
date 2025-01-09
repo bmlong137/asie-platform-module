@@ -40,8 +40,11 @@ public abstract class AbstractWebScript extends org.springframework.extensions.w
 				this.authorizedAuthorities.add(authority);
 		}
 		
-		if (this.authorizedAuthorities.isEmpty())
+		if (this.authorizedAuthorities.isEmpty()) {
 			this.logger.warn("All authenticated users will be authorized to access web scripts");
+		} else {
+			this.logger.debug("Allowing only authorities: {}", this.authorizedAuthorities);
+		}
 	}
 	
 	protected Set<String> getAuthorities() {
@@ -66,6 +69,7 @@ public abstract class AbstractWebScript extends org.springframework.extensions.w
 				return true;
 		}
 		
+		this.logger.trace("Not authorized: user '{}'; authorities: {}", AuthenticationUtil.getFullyAuthenticatedUser(), AuthenticationUtil.getFullAuthentication().getAuthorities());
 		return false;
 	}
 	
