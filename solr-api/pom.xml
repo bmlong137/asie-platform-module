@@ -15,7 +15,7 @@
 	<version>1.1-SNAPSHOT-solr6</version>
 	<packaging>jar</packaging>
 	
-	<name>Apache Solr JAX-RS API</name>
+	<name>Apache Solr Jakarta RS API</name>
 
 	<properties>
 		<jackson.version>2.18.0</jackson.version>
