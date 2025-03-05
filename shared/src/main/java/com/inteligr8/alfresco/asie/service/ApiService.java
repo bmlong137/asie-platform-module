@@ -99,7 +99,7 @@ public class ApiService implements InitializingBean {
 				return solrSharedSecret == null ? null : new AuthorizationFilter() {
 					@Override
 					public void filter(ClientRequestContext requestContext) throws IOException {
-						logger.debug("Adding authorization headers for ASIE shared auth: {}", solrSharedSecretHeader);
+						logger.trace("Adding authorization headers for ASIE shared auth: {}", solrSharedSecretHeader);
 						requestContext.getHeaders().putSingle(solrSharedSecretHeader, solrSharedSecret);
 					}
 				};
