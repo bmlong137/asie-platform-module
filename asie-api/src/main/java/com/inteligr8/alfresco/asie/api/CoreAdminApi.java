@@ -7,6 +7,7 @@ import com.inteligr8.alfresco.asie.model.core.DisableIndexingRequest;
 import com.inteligr8.alfresco.asie.model.core.EnableIndexingRequest;
 import com.inteligr8.alfresco.asie.model.core.FixAction;
 import com.inteligr8.alfresco.asie.model.core.FixRequest;
+import com.inteligr8.alfresco.asie.model.core.IndexRequest;
 import com.inteligr8.alfresco.asie.model.core.IndexingStatusAction;
 import com.inteligr8.alfresco.asie.model.core.NewCoreRequest;
 import com.inteligr8.alfresco.asie.model.core.NewDefaultIndexRequest;
@@ -60,6 +61,10 @@ public interface CoreAdminApi extends com.inteligr8.solr.api.CoreAdminApi {
 	@GET
 	@Produces(MediaType.APPLICATION_JSON)
 	ActionCoreResponse<Action> purge(@BeanParam PurgeRequest request);
+
+	@GET
+	@Produces(MediaType.APPLICATION_JSON)
+	ActionCoreResponse<Action> index(@BeanParam IndexRequest request);
 
 	@GET
 	@Produces(MediaType.APPLICATION_JSON)
