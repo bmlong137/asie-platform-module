@@ -16,6 +16,13 @@
 			<dt>toDbId</dt>
 			<dd>A DB ID integer for the ending point of a range, exclusive.</dd>
 		</dl>
+		<p>The following query parameters are also supported:</p>
+		<dl>
+			<dt>index</dt>
+			<dd>Schedule an `INDEX` action against all unreconciled nodes.</dd>
+			<dt>reindex</dt>
+			<dd>Schedule a `REINDEX` action against all reconciled nodes.</dd>
+		</dl>
 		<p>The following response body should be expected in most cases (200, 202, and 500 status codes):</p>
 		<pre>
 			{
@@ -58,7 +65,7 @@
 	]]></description>
 	
 	<!-- Endpoint Configuration -->
-	<url>/inteligr8/asie/acs/nodes/{fromDbId}/{toDbId}/reconcile?reindex={reindex?}</url>
+	<url>/inteligr8/asie/acs/nodes/{fromDbId}/{toDbId}/reconcile?index={index?}&amp;reindex={reindex?}</url>
 	<format default="json">any</format>
 	
 	<!-- Security -->
